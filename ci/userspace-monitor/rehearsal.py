@@ -10,10 +10,11 @@ import tempfile
 
 
 def fixture(case, snapshot, verify):
-    if case not in {"old", "changed", "bad-signature", "higher"}:
-        raise ValueError(f"Unknown staging fixture: {case}")
-    version = "0.670-2" if case == "higher" else "0.670-1"
-    abi = 3 if case == "old" else 4
+    versions = {"old": "0.671-1", "changed": "0.671-1", "interrupted": "0.671-1",
+                "bad-signature": "0.671-1", "higher": "0.672-1", "higher-changed": "0.672-1",
+                "final": "0.673-1", "final-changed": "0.673-1", "finish": "0.674-1"}
+    version = versions[case]
+    abi = 4 if case in {"changed", "interrupted", "higher-changed", "final-changed"} else 3
 
     def archive(path, files, mode):
         with tarfile.open(path, mode) as out:
@@ -41,7 +42,7 @@ def fixture(case, snapshot, verify):
                  "extern void fixture(void); void consumer(void) {fixture();}")
         filename = f"zfs-utils-{version}-x86_64.pkg.tar.zst"
         files = {".PKGINFO": f"pkgname = zfs-utils\npkgver = {version}\narch = x86_64\n".encode(),
-                 "usr/lib/consumer.so": (base / "consumer.so").read_bytes()}
+                 f"usr/lib/consumer-{version}.so": (base / "consumer.so").read_bytes()}
         if case == "higher":
             files["usr/share/example"] = b"unrelated addition\n"
         archive(base / "package.tar", files, "w")

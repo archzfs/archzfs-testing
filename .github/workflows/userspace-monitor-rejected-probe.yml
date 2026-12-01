@@ -1,0 +1,10 @@
+name: Release
+
+on: workflow_dispatch
+permissions: {}
+
+jobs:
+  completion:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo 'Staging same-name completion on an unaccepted path'
