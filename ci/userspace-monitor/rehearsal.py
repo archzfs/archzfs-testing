@@ -10,9 +10,9 @@ import tempfile
 
 
 def fixture(case, snapshot, verify):
-    versions = {"old": "0.671-1", "changed": "0.671-1", "interrupted": "0.671-1",
-                "bad-signature": "0.671-1", "higher": "0.672-1", "higher-changed": "0.672-1",
-                "final": "0.673-1", "final-changed": "0.673-1", "finish": "0.674-1"}
+    versions = {"old": "0.681-1", "changed": "0.681-1", "interrupted": "0.681-1",
+                "bad-signature": "0.681-1", "higher": "0.682-1", "higher-changed": "0.682-1",
+                "final": "0.683-1", "final-changed": "0.683-1", "finish": "0.684-1"}
     version = versions[case]
     abi = 4 if case in {"changed", "interrupted", "higher-changed", "final-changed"} else 3
 
