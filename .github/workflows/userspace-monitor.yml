@@ -7,6 +7,10 @@ on:
     branches: [master]
   workflow_dispatch:
     inputs:
+      fixture:
+        type: choice
+        description: Staging observation
+        options: [old, changed, bad-signature, higher]
       initialize:
         type: boolean
         description: Establish a first baseline or recover after checkpoint expiry
@@ -33,12 +37,17 @@ jobs:
       - name: Verify the public release and inspect the package
         id: observation
         env:
+          STAGING_CASE: ${{ inputs.fixture || 'changed' }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           export GNUPGHOME
           GNUPGHOME=$(mktemp -d)
-          gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys 3A9917BF0DED5C13F69AC68FABEC0A1208037BE9
+          if [[ $STAGING_CASE == old ]]; then
+            gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys 3A9917BF0DED5C13F69AC68FABEC0A1208037BE9
+            STAGING_CASE='' python ci/userspace-monitor/observe.py > "$RUNNER_TEMP/verified-production.json"
+            jq '{package, sha256, database_sha256, release_id}' "$RUNNER_TEMP/verified-production.json"
+          fi
           python ci/userspace-monitor/observe.py > current.json
           echo "name=userspace-observation-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

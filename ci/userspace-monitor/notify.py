@@ -77,7 +77,7 @@ def prepare(repo, checkpoint, current):
         evidence = "\n".join(delta)
         if len(evidence) > 16000:
             evidence = evidence[:16000] + "\n… (full manifests are in the workflow artifacts)"
-        body = (f"<!-- archzfs-userspace-v1 {label} -->\nThe published `zfs-utils {version}` changed under its "
+        body = (f"<!-- archzfs-userspace-v1 {label} -->\nStaging rehearsal with a disposable signed fixture.\n\nThe published `zfs-utils {version}` changed under its "
                 "existing pacman version. Review whether installed clients need a higher package release.\n\n"
                 f"Previous observation: {describe(repo, previous)}\n\nCurrent observation: {describe(repo, current)}"
                 f"\n\nLatest changed paths and ELF requirements:\n\n```text\n{evidence}\n```")
@@ -105,7 +105,7 @@ def deliver(issues, checkpoint):
         issue = next((item for label, item in tracked if version_order(label, version) == 0), None)
         if op["state"] == "open":
             if issue is None:
-                issues.write(title=f"Review same-version rebuild of zfs-utils {version}", body=op["body"])
+                issues.write(title=f"[Staging rehearsal] Review same-version rebuild of zfs-utils {version}", body=op["body"])
             elif issue["state"] != "open" or issue["body"] != op["body"]:
                 issues.write(issue["number"], state="open", body=op["body"])
         elif issue is None:

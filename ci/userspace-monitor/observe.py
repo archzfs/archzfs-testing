@@ -90,21 +90,29 @@ def snapshot(release, download, verify):
                 "manifest": manifest}
 
 
+def verify(signature, path, key=KEY, keyring=None):
+    gpg = ["gpg"] if keyring is None else ["gpg", "--homedir", str(keyring)]
+    status = subprocess.check_output([*gpg, "--batch", "--status-fd=1", "--verify", signature, path],
+                                     text=True)
+    if not any(line.startswith("[GNUPG:] VALIDSIG ") and line.split()[-1] == key
+               for line in status.splitlines()):
+        raise ValueError(f"Signature on {path.name} did not verify with the expected signing key")
+
+
 def main():
-    api = "repos/" + os.environ["GITHUB_REPOSITORY"] + "/releases"
+    if os.environ.get("STAGING_CASE"):
+        from rehearsal import fixture
+        result = fixture(os.environ["STAGING_CASE"], snapshot, verify)
+        result["observer"] = os.environ["GITHUB_RUN_ID"]
+        print(json.dumps(result, sort_keys=True))
+        return
+    api = "repos/archzfs/archzfs/releases"
     release = json.loads(subprocess.check_output(["gh", "api", api + "/tags/experimental"]))
     # Asset IDs pin all four downloads to the generation observed above.
     def download(asset, path):
         with path.open("wb") as stream:
             subprocess.run(["gh", "api", "-H", "Accept: application/octet-stream",
                             f"{api}/assets/{asset['id']}"], stdout=stream, check=True)
-
-    def verify(signature, path):
-        status = subprocess.check_output(["gpg", "--batch", "--status-fd=1", "--verify", signature, path],
-                                         text=True)
-        if not any(line.startswith("[GNUPG:] VALIDSIG ") and line.split()[-1] == KEY
-                   for line in status.splitlines()):
-            raise ValueError(f"Signature on {path.name} did not verify with the ArchZFS release key")
 
     result = snapshot(release, download, verify)
     result["observer"] = os.environ["GITHUB_RUN_ID"]
