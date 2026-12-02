@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ ${1:-} == api && ${2:-} == --silent && ${3:-} == --method && ${4:-} == PATCH ]]; then
+    case "$STAGING_FAULT" in
+        reject-patch)
+            echo 'Staging fault: issue PATCH rejected' >&2
+            exit 1
+            ;;
+        lose-second-patch-response)
+            if [[ -f $RUNNER_TEMP/first-issue-patched ]]; then
+                "$REAL_GH" "$@"
+                echo 'Staging fault: second issue PATCH applied and response lost' >&2
+                exit 1
+            fi
+            touch "$RUNNER_TEMP/first-issue-patched"
+            ;;
+    esac
+fi
+exec "$REAL_GH" "$@"

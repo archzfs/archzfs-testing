@@ -11,6 +11,10 @@ on:
         type: choice
         description: Staging observation
         options: [old, changed, interrupted, bad-signature, higher, higher-changed, final, final-changed, finish]
+      fault:
+        type: choice
+        description: Simulated issue API failure
+        options: [none, reject-patch, lose-second-patch-response]
       initialize:
         type: boolean
         description: Establish a first baseline or recover after checkpoint expiry
@@ -19,6 +23,7 @@ on:
 permissions: {}
 
 concurrency:
+  # Keep this eligibility check and observe.if in sync with the Release triggers.
   # Filtered events must not displace a pending release observation.
   group: >-
     ${{ (github.ref == 'refs/heads/master' &&
@@ -80,7 +85,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Restore the last reconciled observation
+      - name: Restore the last checkpoint
         id: history
         env:
           GH_TOKEN: ${{ github.token }}
@@ -88,20 +93,16 @@ jobs:
         run: python ci/userspace-monitor/history.py
       - name: Install Arch's package version comparator
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends makepkg
-      - name: Finish issue updates interrupted in the previous run
-        if: steps.history.outputs.state == 'undelivered'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python ci/userspace-monitor/notify.py deliver "$RUNNER_TEMP/checkpoint.json"
       - name: Prepare the checkpoint and issue updates
         if: steps.history.outputs.state != 'retry'
         env:
           GH_TOKEN: ${{ github.token }}
+          HISTORY: ${{ steps.history.outputs.state }}
           OBSERVATION: ${{ needs.observe.outputs.artifact }}
         run: |
           set -euo pipefail
           gh run download "$GITHUB_RUN_ID" --name "$OBSERVATION" --dir "$RUNNER_TEMP"
-          python ci/userspace-monitor/notify.py prepare "$RUNNER_TEMP/checkpoint.json" "$RUNNER_TEMP/current.json"
+          python ci/userspace-monitor/notify.py prepare "$RUNNER_TEMP/checkpoint.json" "$RUNNER_TEMP/current.json" "$HISTORY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.history.outputs.state != 'retry'
         with:
@@ -109,12 +110,13 @@ jobs:
           path: ${{ runner.temp }}/checkpoint.json
           if-no-files-found: error
           retention-days: 90
-      - name: Simulate an interrupted delivery after durable upload
-        if: (inputs.fixture || 'interrupted') == 'interrupted'
+      - name: Inject the requested issue API fault on the first attempt
+        if: inputs.fault && inputs.fault != 'none' && github.run_attempt == '1'
         run: |
-          echo 'Staging fixture interrupted after checkpoint upload and before issue delivery'
-          exit 1
+          echo "REAL_GH=$(command -v gh)" >> "$GITHUB_ENV"
+          echo "$GITHUB_WORKSPACE/ci/userspace-monitor/staging-bin" >> "$GITHUB_PATH"
       - name: Deliver checkpointed issue updates
         env:
+          STAGING_FAULT: ${{ inputs.fault }}
           GH_TOKEN: ${{ github.token }}
         run: python ci/userspace-monitor/notify.py deliver "$RUNNER_TEMP/checkpoint.json"
