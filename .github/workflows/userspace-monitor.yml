@@ -94,6 +94,7 @@ jobs:
       - name: Install Arch's package version comparator
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends makepkg
       - name: Prepare the checkpoint and issue updates
+        id: prepare
         if: steps.history.outputs.state != 'retry'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -116,6 +117,8 @@ jobs:
           echo "REAL_GH=$(command -v gh)" >> "$GITHUB_ENV"
           echo "$GITHUB_WORKSPACE/ci/userspace-monitor/staging-bin" >> "$GITHUB_PATH"
       - name: Deliver checkpointed issue updates
+        # A rejected observation leaves the restored checkpoint intact.
+        if: success() || (failure() && steps.prepare.outcome == 'failure' && steps.history.outputs.state == 'undelivered')
         env:
           STAGING_FAULT: ${{ inputs.fault }}
           GH_TOKEN: ${{ github.token }}
