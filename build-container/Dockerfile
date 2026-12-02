@@ -42,3 +42,5 @@ RUN systemd-machine-id-setup
 USER buildbot
 VOLUME /src
 ENTRYPOINT [ "/entrypoint.sh" ]
+
+# Staging control for the CCM comparison.
